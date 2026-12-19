@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="354" viewBox="0 0 1120 354" role="img" aria-labelledby="title desc">
+  <title id="title">Time to fit, predict and explain on Real-40</title>
+  <desc id="desc">Mean seconds on a logarithmic axis. XPFN speedup is the geometric mean of paired dataset time ratios, not the ratio of means.</desc>
+  <rect width="1120" height="354" rx="14" fill="#ffffff"/>
+  <style>
+    text { font: 20px 'DejaVu Sans', sans-serif; fill: #192230; font-variant-numeric: tabular-nums }
+    .head { font-weight: bold; fill: #475569 }
+    .note { fill: #526071 }
+    .footnote { font-size: 18px; fill: #526071 }
+    .strong { font-weight: bold; fill: #cf0046 }
+  </style>
+  <text x="24" y="35" class="head">Method<tspan dy="-6" font-size="15">†</tspan></text>
+  <text x="622.5" y="35" class="head" text-anchor="middle">Mean runtime (s)<tspan dy="-6" font-size="15">‡</tspan></text>
+  <text x="1096" y="35" class="head" text-anchor="end">XPFN speedup</text>
+  <rect x="12" y="51" width="1096" height="44" rx="7" fill="#fff1f6"/>
+  <path d="M24 47H1096" stroke="#d7dfe8"/>
+  <path d="M444 51v192" stroke="#d5dfe9" stroke-dasharray="3 4"/>
+  <text x="444" y="275" text-anchor="middle" class="note">0.1</text>
+  <path d="M563 51v192" stroke="#d5dfe9" stroke-dasharray="3 4"/>
+  <text x="563" y="275" text-anchor="middle" class="note">1</text>
+  <path d="M682 51v192" stroke="#d5dfe9" stroke-dasharray="3 4"/>
+  <text x="682" y="275" text-anchor="middle" class="note">10</text>
+  <path d="M801 51v192" stroke="#d5dfe9" stroke-dasharray="3 4"/>
+  <text x="801" y="275" text-anchor="middle" class="note">100</text>
+  <path d="M444 245H801 M444 245v9 M563 245v9 M682 245v9 M801 245v9" stroke="#526071" stroke-width="1.5"/>
+  <path d="M479.82 245v5 M500.78 245v5 M515.65 245v5 M527.18 245v5 M536.60 245v5 M544.57 245v5 M551.47 245v5 M557.55 245v5 M598.82 245v5 M619.78 245v5 M634.65 245v5 M646.18 245v5 M655.60 245v5 M663.57 245v5 M670.47 245v5 M676.55 245v5 M717.82 245v5 M738.78 245v5 M753.65 245v5 M765.18 245v5 M774.60 245v5 M782.57 245v5 M789.47 245v5 M795.55 245v5" stroke="#8290a0"/>
+  <g transform="translate(0 73)">
+    <text x="24" y="7" class="strong">XPFN</text>
+    <rect x="444" y="-12" width="31.35" height="24" fill="#ff0051"/>
+    <text x="909" y="7" text-anchor="end" class="strong">0.183 s</text>
+    <text x="1096" y="7" text-anchor="end" class="strong">1×</text>
+  </g>
+  <g transform="translate(0 125)">
+    <text x="24" y="7">XGBoost + TreeSHAP (excl. tuning)</text>
+    <rect x="444" y="-12" width="78.56" height="24" fill="#008bfb"/>
+    <text x="909" y="7" text-anchor="end">0.457 s</text>
+    <text x="1096" y="7" text-anchor="end">2.39×</text>
+  </g>
+  <g transform="translate(0 177)">
+    <text x="24" y="7">XGBoost + TreeSHAP (incl. tuning)</text>
+    <rect x="444" y="-12" width="331.12" height="24" fill="#008bfb"/>
+    <text x="909" y="7" text-anchor="end">60.607 s</text>
+    <text x="1096" y="7" text-anchor="end">329.5×</text>
+  </g>
+  <g transform="translate(0 229)">
+    <text x="24" y="7">TabPFN-v3 + KernelSHAP</text>
+    <rect x="444" y="-12" width="270.59" height="24" fill="#008bfb"/>
+    <text x="909" y="7" text-anchor="end">18.786 s</text>
+    <text x="1096" y="7" text-anchor="end">90.0×</text>
+  </g>
+  <path d="M24 288H1096" stroke="#d7dfe8"/>
+  <text x="24" y="313" class="footnote">† All methods ran on a single NVIDIA RTX 6000 Ada Generation GPU.</text>
+  <text x="24" y="339" class="footnote">‡ Mean runtime across 40 datasets, averaging three seeds per dataset.</text>
+</svg>

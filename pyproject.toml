@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xpfn"
+version = "0.1.0"
+description = "Zero-shot tabular regression with direct feature attributions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=1.24", "torch>=2.6", "scikit-learn>=1.6", "huggingface-hub>=0.24"]
+
+[project.optional-dependencies]
+examples = ["pandas>=2", "shap>=0.47", "matplotlib>=3.7"]
+evaluation = ["h5py>=3.9"]
+
+[tool.setuptools]
+py-modules = ["xpfn"]

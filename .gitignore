@@ -1,0 +1,6 @@
+xpfn-10m.pt
+__pycache__/
+*.egg-info/
+.venv/
+.ipynb_checkpoints/
+.DS_Store
