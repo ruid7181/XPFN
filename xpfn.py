@@ -1,6 +1,7 @@
 """XPFN-10M: single-table regression and additive feature attributions."""
 import math
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from numbers import Integral
 from pathlib import Path
@@ -9,7 +10,8 @@ from typing import NamedTuple
 import numpy as np
 import torch
 from sklearn.base import BaseEstimator, RegressorMixin
-from sklearn.utils.validation import check_is_fitted, validate_data
+from sklearn.preprocessing import OrdinalEncoder
+from sklearn.utils.validation import check_array, check_is_fitted, validate_data
 from torch import nn
 from torch.nn import functional as F
 
@@ -223,25 +225,31 @@ class XPFNExplanation:
     values: np.ndarray
     data: np.ndarray
     feature_names: tuple[str, ...]
+    display_data: np.ndarray | None = None
 
     def to_shap(self):
         """Wrap existing values for SHAP plots without running another explainer."""
         import shap
         return shap.Explanation(values=self.values, base_values=self.base_values,
-                                data=self.data, feature_names=list(self.feature_names))
+                                data=self.data, display_data=self.display_data,
+                                feature_names=list(self.feature_names))
 
 
 class XPFNRegressor(RegressorMixin, BaseEstimator):
     """Regression with cached labeled examples. No gradient updates in fit.
 
-    categories maps column names or zero-based positions to cardinalities.
-    Use numeric category codes in [0, cardinality), or NaN for missing values.
+    categorical_features_indices adds zero-based column positions to the
+    inferred string and pandas category columns. Codes are learned in fit; missing
+    and unseen labels map to NaN. Alternatively, pass
+    categories={column: size} for inputs already coded from 0 to size - 1.
     """
 
-    def __init__(self, *, device="cpu", batch_size=128, categories=None, weights=None,
+    def __init__(self, *, device="cpu", batch_size=128, categorical_features_indices=None,
+                 categories=None, weights=None,
                  repo_id=None, revision=None, local_files_only=False):
         self.device = device
         self.batch_size = batch_size
+        self.categorical_features_indices = categorical_features_indices
         self.categories = categories
         self.weights = weights
         self.repo_id = repo_id
@@ -253,25 +261,102 @@ class XPFNRegressor(RegressorMixin, BaseEstimator):
         tags.input_tags.allow_nan = True
         return tags
 
-    def fit(self, X, y):
-        """Encode context rows; named query columns must match in name and order."""
-        self.__dict__.pop("model_", None)
-        if hasattr(X, "columns") and not all(isinstance(c, str) for c in X.columns):
-            raise ValueError("Use string column names or pass a NumPy array")
-        X, y = validate_data(self, X, y, reset=True, dtype=np.float32, y_numeric=True,
-                             ensure_min_samples=2, ensure_all_finite="allow-nan")
+    @staticmethod
+    def _infer_categories(X):
+        if hasattr(X, "columns") and hasattr(X, "iloc"):
+            from pandas.api.types import infer_dtype
+            return [i for i, dtype in enumerate(X.dtypes)
+                    if dtype.name in ("category", "string", "str")
+                    or (dtype.kind == "O" and infer_dtype(X.iloc[:, i], skipna=True) == "string")]
+        values = np.asarray(X, dtype=object) if isinstance(X, (list, tuple)) else X
+        if not isinstance(values, np.ndarray) or values.ndim != 2 or values.dtype.kind not in "OU":
+            return []
+        # NumPy may promote an entire mixed table to strings, including numeric columns.
+        columns = []
+        for i, col in enumerate(values.T):
+            try:
+                col.astype(np.float64)
+            except (ValueError, TypeError):
+                if any(isinstance(v, str) for v in col):
+                    columns.append(i)
+        return columns
+
+    def _category_columns(self, keys):
         names = list(getattr(self, "feature_names_in_", []))
         if len(set(names)) != len(names):
             raise ValueError("Column names must be unique")
-        categories = {}
-        for key, size in (self.categories or {}).items():
-            if isinstance(key, str):
+        columns = []
+        for key in keys:
+            if self.categories is not None and isinstance(key, str):
                 if key not in names:
                     raise ValueError(f"Unknown categorical feature: {key}")
                 key = names.index(key)
-            if not isinstance(key, Integral) or not isinstance(size, Integral) or key in categories:
-                raise ValueError("Use unique feature positions and integer cardinalities")
-            categories[int(key)] = int(size)
+            if (not isinstance(key, Integral) or isinstance(key, bool)
+                    or not 0 <= key < self.n_features_in_ or key in columns):
+                raise ValueError(f"Invalid or duplicate categorical feature: {key}")
+            columns.append(int(key))
+        return columns
+
+    @staticmethod
+    def _labels(X):
+        # Normalize pandas nullable values before sklearn converts to an array.
+        if hasattr(X, "isna") and hasattr(X, "columns"):
+            return X.astype(object).mask(X.isna(), np.nan)
+        return X
+
+    def _encode(self, X, *, fit):
+        columns = self.categorical_features_indices_
+        if columns:
+            labels = X[:, columns]
+            labels[np.equal(labels, None)] = np.nan
+            if fit:
+                self.encoder_ = OrdinalEncoder(handle_unknown="use_encoded_value",
+                                               unknown_value=np.nan)
+                codes = self.encoder_.fit_transform(labels)
+            else:
+                codes = self.encoder_.transform(labels)
+            X = X.copy()
+            X[:, columns] = codes
+        return check_array(X, dtype=np.float32, ensure_all_finite="allow-nan")
+
+    def fit(self, X, y):
+        """Encode context rows; named query columns must match in name and order."""
+        self.__dict__.pop("model_", None)
+        self.__dict__.pop("encoder_", None)
+        if hasattr(X, "columns") and not all(isinstance(c, str) for c in X.columns):
+            raise ValueError("Use string column names or pass a NumPy array")
+        keys = self.categorical_features_indices
+        if self.categories is not None:
+            if keys is not None or not isinstance(self.categories, Mapping):
+                raise ValueError("Use categorical_features_indices or a categories mapping, not both")
+            keys = self.categories
+        else:
+            if keys is None:
+                keys = []
+            if not isinstance(keys, (list, tuple, range, np.ndarray)) or np.ndim(keys) != 1:
+                raise ValueError("categorical_features_indices must be a sequence of column indices")
+            keys = list(keys)
+            keys.extend(i for i in self._infer_categories(X) if i not in keys)
+        encode = self.categories is None and len(keys) > 0
+        X, y = validate_data(self, self._labels(X) if encode else X, y, reset=True,
+                             dtype=object if encode else np.float32, y_numeric=True,
+                             ensure_min_samples=2, ensure_all_finite="allow-nan")
+        columns = self._category_columns(keys)
+        self.categorical_features_indices_ = columns
+        categories = {}
+        if encode:
+            X = self._encode(X, fit=True)
+            for col in columns:
+                size = len(np.unique(X[np.isfinite(X[:, col]), col]))
+                if not 2 <= size <= 12:
+                    name = getattr(self, "feature_names_in_", range(self.n_features_in_))[col]
+                    raise ValueError(f"Feature {name!r} has {size} training levels; expected 2 to 12")
+                categories[col] = size
+        else:
+            for col, size in zip(columns, (self.categories or {}).values()):
+                if not isinstance(size, Integral):
+                    raise ValueError("Use integer cardinalities")
+                categories[col] = int(size)
         with torch.random.fork_rng(devices=[]):
             model = XPFN(self.device, self.weights, repo_id=self.repo_id,
                          revision=self.revision, local_files_only=self.local_files_only)
@@ -284,7 +369,12 @@ class XPFNRegressor(RegressorMixin, BaseEstimator):
             raise ValueError("batch_size must be a positive integer")
         if hasattr(self, "feature_names_in_") and not hasattr(X, "columns"):
             raise ValueError("Provide the same named columns used in fit")
-        x = validate_data(self, X, reset=False, dtype=np.float32, ensure_all_finite="allow-nan")
+        if hasattr(self, "encoder_"):
+            x = validate_data(self, self._labels(X), reset=False, dtype=object,
+                              ensure_all_finite="allow-nan")
+            x = self._encode(x, fit=False)
+        else:
+            x = validate_data(self, X, reset=False, dtype=np.float32, ensure_all_finite="allow-nan")
         x = np.ascontiguousarray(x)
         return x, self.model_.explain(x, int(self.batch_size))
 
@@ -296,5 +386,12 @@ class XPFNRegressor(RegressorMixin, BaseEstimator):
         """Get predictions and additive explanations together in one inference call."""
         x, out = self._infer(X)
         names = getattr(self, "feature_names_in_", [f"x{i}" for i in range(x.shape[1])])
+        display = None
+        if hasattr(self, "encoder_"):
+            display = x.astype(object)
+            raw = np.asarray(self._labels(X), dtype=object)
+            for col in self.categorical_features_indices_:
+                display[:, col] = raw[:, col].astype(str)
+                display[np.isnan(x[:, col]), col] = "Missing"
         return XPFNExplanation(out.prediction.cpu().numpy(), out.base.cpu().numpy().copy(),
-                               out.contributions.cpu().numpy(), x.copy(), tuple(names))
+                               out.contributions.cpu().numpy(), x.copy(), tuple(names), display)

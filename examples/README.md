@@ -67,7 +67,7 @@ python examples/plot.py --gallery  # PDP, ICE, force, decision, violin, heatmap
 
 ## Model usage
 
-Weights download from the [Hugging Face Hub](https://huggingface.co/ruid3768/xpfn-10m); pass `weights="xpfn-10m.pt"` for a local copy.
+[Weights](https://huggingface.co/ruid3768/xpfn-10m) download automatically. To use a local copy, pass `weights="xpfn-10m.pt"`.
 
 ```python
 from xpfn import XPFN

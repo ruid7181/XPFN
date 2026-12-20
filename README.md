@@ -22,6 +22,8 @@ where the speedups are larger.
 
 ## Quick start
 
+In Colab, select **Runtime → Run all**. No GitHub or Hugging Face token is required.
+
 ### Local installation
 
 Python 3.10+ on macOS or Linux:
@@ -41,7 +43,7 @@ from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
 from xpfn import XPFNRegressor
 
-data = load_diabetes()
+data = load_diabetes(as_frame=True)
 X_train, X_test, y_train, y_test = train_test_split(
     data.data, data.target, test_size=0.2, random_state=42
 )
@@ -56,36 +58,35 @@ for name, value in zip(data.feature_names, result.values[0]):
     print(f"{name}: {value:+.2f}")
 ```
 
+### Categorical features
+
+XPFN automatically encodes text labels and pandas `category` columns.
+Use zero-based indices to mark additional columns, including numeric codes.
+For example, the second column in the diabetes dataset is `sex`:
+
+```python
+model = XPFNRegressor(repo_id="ruid3768/xpfn-10m", categorical_features_indices=[1])
+model.fit(X_train, y_train)
+result = model.explain(X_test)
+```
+
+Each categorical feature must have **2–12 distinct non-missing values**
+in the training split. If a column is constant or has more than 12 levels,
+`fit` raises an error. Unseen categories at prediction time count as missing.
+
+### Missing values
+
+XPFN natively supports missing values (`NaN`) in both numerical and categorical features.
+
 ### Visualize with SHAP
 
 ```python
 import shap
 
 s = result.to_shap()
-s.feature_names = data.feature_names
 shap.plots.waterfall(s[0])
 shap.plots.beeswarm(s)
 ```
-
-### Categorical features
-
-XPFN treats columns as numeric unless you list them in `categories`.
-For example, the diabetes dataset stores `sex` as two standardized values.
-Recode them as 0 and 1 and mark the second column as categorical:
-
-```python
-train, test = X_train.copy(), X_test.copy()
-train[:, 1] = train[:, 1] > 0
-test[:, 1] = test[:, 1] > 0
-
-model = XPFNRegressor(repo_id="ruid3768/xpfn-10m", categories={1: 2})
-model.fit(train, y_train)
-result = model.explain(test)
-```
-
-Use zero-based column indices or DataFrame names (e.g. `categories={"sex": 2}`).
-For each categorical column, encode its 2–12 levels as integers starting at 0.
-Use the same mapping for training and prediction, and leave missing values as `NaN`.
 
 ## Examples
 
