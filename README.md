@@ -67,6 +67,26 @@ shap.plots.waterfall(s[0])
 shap.plots.beeswarm(s)
 ```
 
+### Categorical features
+
+XPFN treats columns as numeric unless you list them in `categories`.
+For example, the diabetes dataset stores `sex` as two standardized values.
+Recode them as 0 and 1 and mark the second column as categorical:
+
+```python
+train, test = X_train.copy(), X_test.copy()
+train[:, 1] = train[:, 1] > 0
+test[:, 1] = test[:, 1] > 0
+
+model = XPFNRegressor(repo_id="ruid3768/xpfn-10m", categories={1: 2})
+model.fit(train, y_train)
+result = model.explain(test)
+```
+
+Use zero-based column indices or DataFrame names (e.g. `categories={"sex": 2}`).
+For each categorical column, encode its 2–12 levels as integers starting at 0.
+Use the same mapping for training and prediction, and leave missing values as `NaN`.
+
 ## Examples
 
 We use **Airfoil Self-Noise** to compare how XPFN, TabPFN-v3 and tuned XGBoost
