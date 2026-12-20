@@ -1,6 +1,6 @@
 # Real-world explanations
 
-[Notebook](quickstart.ipynb) · [Results](#model-comparison) · [PyTorch](#model-usage) · [Timing](#timing) · [Evaluation](#evaluation)
+[Notebook](xpfn-quickstart.ipynb) · [Results](#model-comparison) · [PyTorch](#model-usage) · [Timing](#timing) · [Evaluation](#evaluation)
 
 ## Feature dependence
 

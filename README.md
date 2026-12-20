@@ -1,6 +1,6 @@
 # XPFN: Zero-Shot Prediction and Explanation for Tabular Regression
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ruid7181/XPFN/blob/main/examples/quickstart.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ruid7181/XPFN/blob/main/examples/xpfn-quickstart.ipynb)
 [![Model on Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-sm.svg)](https://huggingface.co/ruid3768/xpfn-10m)
 
 ## Introduction
